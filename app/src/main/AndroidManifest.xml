@@ -9,6 +9,7 @@
         android:banner="@drawable/icon_kuromi"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
+        android:largeHeap="true"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"

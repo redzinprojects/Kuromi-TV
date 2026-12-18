@@ -203,16 +203,20 @@ class MainActivity : Activity() {
     private fun playCurrent() {
         val channel = current ?: return
         val view = playerView ?: return
-        player?.release()
-        player = ExoPlayer.Builder(this).build().also { exo ->
-            view.player = exo
-            exo.addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) { showUnavailable() }
-                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) hideUnavailable() }
-            })
-            val media = channel.streams.firstOrNull()?.let { MediaItem.fromUri(it) }
-            if (media == null) { showUnavailable(); return } else exo.setMediaItem(media)
-            exo.prepare(); exo.playWhenReady = true
+        try {
+            player?.release()
+            player = ExoPlayer.Builder(this).build().also { exo ->
+                view.player = exo
+                exo.addListener(object : Player.Listener {
+                    override fun onPlayerError(error: PlaybackException) { showUnavailable() }
+                    override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) hideUnavailable() }
+                })
+                val media = channel.streams.firstOrNull()?.let { MediaItem.fromUri(it) }
+                if (media == null) { showUnavailable(); return } else exo.setMediaItem(media)
+                exo.prepare(); exo.playWhenReady = true
+            }
+        } catch (_: Throwable) {
+            showUnavailable()
         }
     }
 
