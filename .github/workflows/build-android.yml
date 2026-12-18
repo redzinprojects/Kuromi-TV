@@ -36,18 +36,41 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
 
+      - name: Configurar assinatura Release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo 'Secret KEYSTORE_BASE64 ausente'; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo 'Secret KEYSTORE_PASSWORD ausente'; exit 1; }
+          test -n "$KEY_ALIAS" || { echo 'Secret KEY_ALIAS ausente'; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo 'Secret KEY_PASSWORD ausente'; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release-signing.jks"
+
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10'
 
-      - name: Compilar APK de TV
-        run: gradle --no-daemon assembleDebug
+      - name: Compilar APK Release v1/v2/v3
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release-signing.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
 
-      - name: Publicar APK
+      - name: Verificar assinatura APK
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+
+      - name: Publicar APK assinado
         uses: actions/upload-artifact@v4
         with:
-          name: kuromi-tv-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: kuromi-tv-apk-release
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
