@@ -85,8 +85,15 @@ class MainActivity : Activity() {
 
     private fun showStartup() {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(30, 0, 8)) }
+        val cover = ImageView(this).apply {
+            setImageResource(com.kuromitv.nativeapp.R.drawable.kuromi_tv_cover)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0.82f
+        }
+        root.addView(cover, FrameLayout.LayoutParams(-1, -1))
+        root.addView(View(this).apply { setBackgroundColor(Color.argb(105, 20, 0, 8)) }, FrameLayout.LayoutParams(-1, -1))
         val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(48), dp(36), dp(48), dp(36)); background = bg(Color.rgb(53, 3, 20), 1, 24)
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(48), dp(36), dp(48), dp(36)); background = bg(Color.argb(222, 53, 3, 20), 1, 24)
         }
         val logo = ImageView(this).apply { setImageResource(com.kuromitv.nativeapp.R.drawable.icon_kuromi); scaleType = ImageView.ScaleType.CENTER_INSIDE }
         panel.addView(logo, LinearLayout.LayoutParams(dp(190), dp(190)))
@@ -102,8 +109,7 @@ class MainActivity : Activity() {
     private fun loadCachedAndRefresh(content: LinearLayout?, status: TextView, autoOpen: Boolean) {
         val cached = getPreferences(MODE_PRIVATE).getString(cacheName, null)
         if (!cached.isNullOrBlank()) runCatching {
-            parseCatalog(cached); content?.let { renderCatalog(it) }; status.text = if (autoOpen) "Abrindo seu canal…" else "Catálogo em cache"
-            if (autoOpen && categories.isNotEmpty()) openPlayer(categories.values.first().first())
+            parseCatalog(cached); content?.let { renderCatalog(it) }; status.text = if (autoOpen) "Atualizando catálogo online…" else "Catálogo em cache"
         }
         refreshCatalog(status, content, autoOpen)
     }
@@ -121,7 +127,10 @@ class MainActivity : Activity() {
                     status.text = "${channelCount()} canais atualizados"
                 }
             } catch (_: Exception) {
-                main.post { status.text = if (categories.isEmpty()) "Catálogo indisponível" else "Modo offline · cache local" }
+                main.post {
+                    if (autoOpen && !playerMode && categories.isNotEmpty()) openPlayer(categories.values.first().first())
+                    status.text = if (categories.isEmpty()) "Catálogo indisponível" else "Modo offline · cache local"
+                }
             }
         }
     }
