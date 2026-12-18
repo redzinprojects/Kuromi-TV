@@ -44,7 +44,7 @@ class MainActivity : Activity() {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         window.statusBarColor = Color.rgb(30, 0, 8)
         window.navigationBarColor = Color.BLACK
-        showCatalog()
+        showStartup()
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -80,23 +80,46 @@ class MainActivity : Activity() {
         setContentView(root)
         renderCatalog(content)
         firstCatalogButton?.requestFocus()
-        loadCachedAndRefresh(content, status)
+        loadCachedAndRefresh(content, status, false)
     }
 
-    private fun loadCachedAndRefresh(content: LinearLayout, status: TextView) {
+    private fun showStartup() {
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(30, 0, 8)) }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(48), dp(36), dp(48), dp(36)); background = bg(Color.rgb(53, 3, 20), 1, 24)
+        }
+        val logo = ImageView(this).apply { setImageResource(com.kuromitv.nativeapp.R.drawable.icon_kuromi); scaleType = ImageView.ScaleType.CENTER_INSIDE }
+        panel.addView(logo, LinearLayout.LayoutParams(dp(190), dp(190)))
+        panel.addView(text("KUROMI TV", 34f, Color.rgb(255, 55, 85)).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, dp(58)))
+        panel.addView(text("Seu entretenimento começa agora", 17f, Color.LTGRAY).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, dp(42)))
+        val status = text("Carregando canais…", 14f, Color.LTGRAY).apply { gravity = Gravity.CENTER }
+        panel.addView(status, LinearLayout.LayoutParams(-1, dp(48)))
+        root.addView(panel, FrameLayout.LayoutParams(minOf(dp(560), resources.displayMetrics.widthPixels - dp(64)), -2, Gravity.CENTER))
+        setContentView(root)
+        loadCachedAndRefresh(null, status, true)
+    }
+
+    private fun loadCachedAndRefresh(content: LinearLayout?, status: TextView, autoOpen: Boolean) {
         val cached = getPreferences(MODE_PRIVATE).getString(cacheName, null)
-        if (!cached.isNullOrBlank()) runCatching { parseCatalog(cached); renderCatalog(content); status.text = "Catálogo em cache" }
-        refreshCatalog(status, content)
+        if (!cached.isNullOrBlank()) runCatching {
+            parseCatalog(cached); content?.let { renderCatalog(it) }; status.text = if (autoOpen) "Abrindo seu canal…" else "Catálogo em cache"
+            if (autoOpen && categories.isNotEmpty()) openPlayer(categories.values.first().first())
+        }
+        refreshCatalog(status, content, autoOpen)
     }
 
-    private fun refreshCatalog(status: TextView, content: LinearLayout? = null) {
+    private fun refreshCatalog(status: TextView, content: LinearLayout? = null, autoOpen: Boolean = false) {
         status.text = "Atualizando catálogo…"
         executor.execute {
             try {
                 val json = fetch(catalogUrl)
                 parseCatalog(json)
                 getPreferences(MODE_PRIVATE).edit().putString(cacheName, json).apply()
-                main.post { content?.let { renderCatalog(it) }; status.text = "${channelCount()} canais atualizados" }
+                main.post {
+                    content?.let { renderCatalog(it) }
+                    if (autoOpen && !playerMode && categories.isNotEmpty()) openPlayer(categories.values.first().first())
+                    status.text = "${channelCount()} canais atualizados"
+                }
             } catch (_: Exception) {
                 main.post { status.text = if (categories.isEmpty()) "Catálogo indisponível" else "Modo offline · cache local" }
             }
@@ -193,6 +216,7 @@ class MainActivity : Activity() {
         if (playerMode && event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_INFO -> { if (menuOpen) closeMenu() else openMenu(); return true }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { if (!menuOpen) { openMenu(); return true } }
                 KeyEvent.KEYCODE_BACK -> { if (menuOpen) { closeMenu(); return true }; if (unavailable?.visibility == View.VISIBLE) { hideUnavailable(); return true } }
                 KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_NEXT -> { stepChannel(1); return true }
                 KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { stepChannel(-1); return true }
